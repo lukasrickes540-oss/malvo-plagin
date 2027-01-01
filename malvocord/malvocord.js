@@ -2,6 +2,7 @@
   "use strict";
   const KEY = "malvocord";
   const saved = (await chrome.storage.local.get(KEY))[KEY] || {};
+  if (!Array.isArray(saved._customPlugins)) saved._customPlugins = [];
   const save = () => chrome.storage.local.set({ [KEY]: saved });
 
   const style = css => {
@@ -71,6 +72,48 @@
       }
     },
     {
+      id: "streamer", name: "Streamer-Modus", info: "Verschleiert erkannte private Chats, Nachrichtentexte und Namen während des Streamens.",
+      start() {
+        const off = style(`
+          html.mc-streamer [data-channel-type="dm"],
+          html.mc-streamer [data-channel-type="private"],
+          html.mc-streamer [aria-label*="direct message" i],
+          html.mc-streamer [aria-label*="private" i],
+          html.mc-streamer [data-message-id],
+          html.mc-streamer [data-testid*="message-content" i],
+          html.mc-streamer [class*="messageContent" i],
+          html.mc-streamer [class*="username" i],
+          html.mc-streamer [class*="displayName" i]{filter:blur(8px)!important}
+        `);
+        document.documentElement.classList.add("mc-streamer");
+        return () => { document.documentElement.classList.remove("mc-streamer"); off(); };
+      }
+    },
+    {
+      id: "deletedLogger", name: "Deleted Message Logger", info: "Merkt lokal bis zu 50 angezeigte Nachrichten, wenn sie aus dem Chat entfernt werden.",
+      start() {
+        const observer = new MutationObserver(records => {
+          for (const record of records) for (const node of record.removedNodes) {
+            if (!(node instanceof Element)) continue;
+            const candidates = [];
+            if (node.matches?.('[data-message-id], [class*="messageContent" i], [data-testid*="message-content" i]')) candidates.push(node);
+            candidates.push(...(node.querySelectorAll?.('[data-message-id], [class*="messageContent" i], [data-testid*="message-content" i]') || []));
+            for (const item of candidates) {
+              const text = (item.innerText || item.textContent || "").trim().slice(0, 1000);
+              if (!text) continue;
+              saved._deletedLogs = Array.isArray(saved._deletedLogs) ? saved._deletedLogs : [];
+              if (saved._deletedLogs.some(entry => entry.text === text && Date.now() - entry.at < 5000)) continue;
+              saved._deletedLogs.unshift({ text, at: Date.now() });
+              saved._deletedLogs = saved._deletedLogs.slice(0, 50);
+              save(); renderDeletedLogs();
+            }
+          }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        return () => observer.disconnect();
+      }
+    },
+    {
       id: "snips", name: "Kürzel", info: "/shrug, /flip oder /zeit tippen, dann Leertaste.",
       start: () => shortcutPlugin("")
     },
@@ -131,6 +174,39 @@
     catch (e) { console.error("[MalvoCord]", p.name, e); }
   }
 
+  const customRunning = new Map();
+  function normalizePlugin(raw) {
+    if (!raw || typeof raw !== "object") throw new Error("Ungültiges Plugin-Paket.");
+    const id = String(raw.id || "").trim().toLowerCase();
+    const name = String(raw.name || "").trim();
+    const description = String(raw.description || "").trim();
+    const version = String(raw.version || "").trim();
+    const type = String(raw.type || "").trim();
+    const code = String(raw.code || "");
+    if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) throw new Error("Die Plugin-ID braucht 2 bis 40 Zeichen: a-z, 0-9 oder Bindestrich.");
+    if (plugins.some(plugin => plugin.id === id)) throw new Error("Diese ID gehört schon zu einem eingebauten Plugin.");
+    if (!name || name.length > 60 || description.length > 180) throw new Error("Name oder Beschreibung fehlt oder ist zu lang.");
+    if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("Version bitte im Format 1.0.0 eingeben.");
+    if (!["css", "snippets"].includes(type)) throw new Error("Erlaubte Plugin-Arten sind CSS und Chat-Kürzel.");
+    if (!code.trim() || code.length > 16000) throw new Error("Der Plugin-Inhalt fehlt oder ist zu lang.");
+    if (type === "snippets" && !/^\s*\/[\w-]+\s*=\s*.+/m.test(code)) throw new Error("Chat-Kürzel brauchen Zeilen im Format /kuerzel=Text.");
+    return { id, name, description, version, type, code };
+  }
+  const compareVersions = (a, b) => {
+    const aa = String(a).split(".").map(Number), bb = String(b).split(".").map(Number);
+    for (let i = 0; i < 3; i++) if ((aa[i] || 0) !== (bb[i] || 0)) return (aa[i] || 0) > (bb[i] || 0) ? 1 : -1;
+    return 0;
+  };
+  function applyCustomPlugin(plugin) {
+    customRunning.get(plugin.id)?.();
+    customRunning.delete(plugin.id);
+    if (!plugin.enabled) return;
+    try {
+      const stop = plugin.type === "css" ? style(plugin.code) : shortcutPlugin(plugin.code, false);
+      customRunning.set(plugin.id, stop);
+    } catch (error) { console.error("[MalvoCord] Custom-Plugin", plugin.id, error); }
+  }
+
   /* ---------- Menü (im Shadow DOM, stört die Seite nicht) ---------- */
   const host = document.createElement("div");
   document.documentElement.append(host);
@@ -153,8 +229,36 @@
     #updateStatus{min-height:16px;margin-top:8px;font-size:11px;color:#c5b8ff}
     #updateButton{margin-top:6px;padding:6px 9px;border:0;border-radius:7px;background:#7c5cff;color:#fff;cursor:pointer}
     #updateButton[hidden]{display:none}
+    .widget{margin-top:10px;padding:10px;border:1px solid #322f44;border-radius:10px;background:#111018}
+    .widgetTitle{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700}
+    #notesInput{width:100%;min-height:84px;max-height:180px;margin-top:8px;padding:8px;resize:vertical;border:1px solid #322f44;border-radius:8px;background:#0f0e15;color:inherit}
+    #notesSaved{font-size:10px;font-weight:400;color:#a9a5bd}
+    #deletedLogs{max-height:150px;overflow:auto;margin-top:8px;font-size:11px}
+    .deletedLog{padding:6px 0;border-top:1px solid #322f44;overflow-wrap:anywhere}
+    #clearDeletedLogs{margin-top:7px;padding:5px 8px;border:1px solid #39354b;border-radius:6px;background:#242131;color:inherit;cursor:pointer;font-size:11px}
+    #translateControls{display:flex;align-items:center;gap:6px;margin-top:8px}
+    #translateControls select{flex:1;min-width:0;padding:6px;border:1px solid #322f44;border-radius:7px;background:#0f0e15;color:inherit}
+    #zoneControls{display:flex;gap:6px;margin-top:8px}
+    #zoneSelect{flex:1;min-width:0;padding:7px;border:1px solid #322f44;border-radius:7px;background:#0f0e15;color:inherit}
+    #addZone{padding:7px 9px;border:0;border-radius:7px;background:#7c5cff;color:#fff;cursor:pointer}
+    .clockRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px solid #322f44}
+    .clockName{font-size:12px;color:#a9a5bd}
+    .clockTime{font-variant-numeric:tabular-nums;font-weight:600}
+    .removeZone{border:0;background:transparent;color:#a9a5bd;font-size:17px;cursor:pointer}
     #search{width:100%;margin-top:10px;padding:8px;border-radius:8px;border:1px solid #322f44;background:#0f0e15;color:inherit}
     #disableAll{width:100%;margin-top:8px;padding:8px;border:1px solid #39354b;border-radius:8px;background:#242131;color:inherit;cursor:pointer}
+    #pluginTabs{display:flex;gap:5px;margin-top:8px}
+    #pluginTabs button{flex:1;padding:7px 4px;border:1px solid #39354b;border-radius:7px;background:#242131;color:inherit;cursor:pointer;font-size:11px}
+    #pluginTabs button[aria-selected=true]{border-color:#7c5cff;background:#33275e}
+    #storeStatus,#devStatus{margin-top:8px;font-size:11px;color:#a9a5bd}
+    .managerCard{padding:10px 0;border-top:1px solid #322f44}
+    .managerTitle{font-weight:600;font-size:13px}
+    .managerInfo{margin-top:3px;color:#a9a5bd;font-size:11px}
+    .managerActions{display:flex;gap:6px;margin-top:7px}
+    .managerActions button,.managerButton{padding:6px 8px;border:1px solid #39354b;border-radius:6px;background:#242131;color:inherit;cursor:pointer;font-size:11px}
+    .managerActions button:disabled{opacity:.55;cursor:default}
+    #developerPane input,#developerPane select,#developerPane textarea{width:100%;margin-top:6px;padding:7px;border:1px solid #322f44;border-radius:7px;background:#0f0e15;color:inherit}
+    #developerPane textarea{min-height:110px;resize:vertical;font-family:Consolas,monospace;font-size:12px}
     section{padding:12px 0;border-top:1px solid #322f44}
     label{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:14px;cursor:pointer}
     input[type=checkbox]{width:18px;height:18px;accent-color:#7c5cff}
@@ -176,9 +280,46 @@
     </section>
     <div id="updateStatus" role="status" aria-live="polite"></div>
     <button id="updateButton" type="button" hidden>Update installieren</button>
+    <section id="notesPanel" class="widget">
+      <div class="widgetTitle">Mini-Notizblock <span id="notesSaved"></span></div>
+      <textarea id="notesInput" maxlength="4000" placeholder="Notiz für dich…"></textarea>
+    </section>
+    <section id="worldClock" class="widget">
+      <div class="widgetTitle">Uhr für deine Community</div>
+      <div id="zoneControls">
+        <select id="zoneSelect" aria-label="Zeitzone hinzufügen"></select>
+        <button id="addZone" type="button">Hinzufügen</button>
+      </div>
+      <div id="clockList"></div>
+    </section>
+    <section id="deletedLogPanel" class="widget"><div class="widgetTitle">Gelöschte Nachrichten</div><p>Nur lokal gespeichert, maximal 50 Einträge.</p><div id="deletedLogs"></div><button id="clearDeletedLogs" type="button">Verlauf löschen</button></section>
+    <section id="translator" class="widget"><div class="widgetTitle">MALVO Übersetzer</div><p>Markiere Chattext und übersetze ihn auf Knopfdruck. Der markierte Text wird an MyMemory gesendet.</p><div id="translateControls"><select id="translateFrom" aria-label="Ausgangssprache"><option value="en">Englisch</option><option value="de">Deutsch</option><option value="fr">Französisch</option><option value="es">Spanisch</option><option value="it">Italienisch</option><option value="nl">Niederländisch</option><option value="pl">Polnisch</option><option value="pt">Portugiesisch</option><option value="ru">Russisch</option><option value="ja">Japanisch</option></select><span>→</span><select id="translateTo" aria-label="Zielsprache"><option value="de">Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option><option value="es">Spanisch</option><option value="it">Italienisch</option><option value="nl">Niederländisch</option><option value="pl">Polnisch</option><option value="pt">Portugiesisch</option><option value="ru">Russisch</option><option value="ja">Japanisch</option></select></div><button id="translateButton" class="managerButton" type="button">Auswahl übersetzen</button><div id="translateStatus" role="status" aria-live="polite"></div><div id="translateResult" class="managerInfo"></div></section>
     <input id="search" type="search" placeholder="Plugins suchen…" aria-label="Plugins suchen">
+    <div id="pluginTabs" role="tablist">
+      <button type="button" data-tab="installed" aria-selected="true">Installiert</button>
+      <button type="button" data-tab="store" aria-selected="false">Store</button>
+      <button type="button" data-tab="developer" aria-selected="false">Entwickeln</button>
+    </div>
     <button id="disableAll" type="button">Alle ausschalten</button>
     <div id="pluginList"></div>
+    <div id="storePane" hidden>
+      <button id="refreshStore" class="managerButton" type="button">Store aktualisieren</button>
+      <div id="storeStatus" role="status" aria-live="polite">Store noch nicht geladen.</div>
+      <div id="storeList"></div>
+    </div>
+    <div id="developerPane" hidden>
+      <p>Plugins bestehen aus CSS oder Chat-Kürzeln. JavaScript-Code wird nicht ausgeführt.</p>
+      <input id="devId" placeholder="ID, z. B. mein-plugin" aria-label="Plugin-ID">
+      <input id="devName" placeholder="Pluginname" aria-label="Pluginname">
+      <input id="devDescription" placeholder="Beschreibung" aria-label="Beschreibung">
+      <input id="devVersion" value="1.0.0" placeholder="Version" aria-label="Version">
+      <select id="devType" aria-label="Plugin-Art"><option value="css">CSS</option><option value="snippets">Chat-Kürzel</option></select>
+      <textarea id="devCode" placeholder="CSS-Regeln oder /kuerzel=Text" aria-label="Plugin-Inhalt"></textarea>
+      <button id="createPlugin" class="managerButton" type="button">Plugin installieren</button>
+      <div id="devStatus" role="status" aria-live="polite"></div>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+      <button id="importPlugin" class="managerButton" type="button">Plugin-Paket importieren</button>
+    </div>
   </div>`;
 
   const panel = root.getElementById("panel");
@@ -187,6 +328,64 @@
   const radioButton = root.getElementById("radioPlay");
   const radioStatus = root.getElementById("radioStatus");
   const radioVolume = root.getElementById("radioVolume");
+  const notesInput = root.getElementById("notesInput");
+  const notesSaved = root.getElementById("notesSaved");
+  notesInput.value = saved._notes || "";
+  let notesTimer;
+  notesInput.addEventListener("input", () => {
+    saved._notes = notesInput.value;
+    notesSaved.textContent = "Speichert…";
+    clearTimeout(notesTimer);
+    notesTimer = setTimeout(() => { save(); notesSaved.textContent = "Gespeichert"; }, 250);
+  });
+  notesInput.addEventListener("change", () => {
+    clearTimeout(notesTimer);
+    saved._notes = notesInput.value;
+    save(); notesSaved.textContent = "Gespeichert";
+  });
+  addEventListener("pagehide", () => { clearTimeout(notesTimer); saved._notes = notesInput.value; save(); }, { once: true });
+
+  const availableZones = [
+    ["Europe/Berlin", "Berlin"], ["Europe/London", "London"], ["Europe/Paris", "Paris"],
+    ["America/New_York", "New York"], ["America/Chicago", "Chicago"], ["America/Los_Angeles", "Los Angeles"],
+    ["Asia/Tokyo", "Tokyo"], ["Asia/Shanghai", "Shanghai"], ["Asia/Dubai", "Dubai"],
+    ["Australia/Sydney", "Sydney"], ["Pacific/Auckland", "Auckland"], ["UTC", "UTC"]
+  ];
+  const zoneSelect = root.getElementById("zoneSelect");
+  const clockList = root.getElementById("clockList");
+  saved._worldZones = Array.isArray(saved._worldZones) ? saved._worldZones : ["Europe/Berlin", "America/New_York", "Asia/Tokyo"];
+  for (const [zone, name] of availableZones) {
+    const option = document.createElement("option");
+    option.value = zone; option.textContent = name; zoneSelect.append(option);
+  }
+  const renderClock = () => {
+    clockList.replaceChildren();
+    for (const zone of saved._worldZones) {
+      const name = availableZones.find(item => item[0] === zone)?.[1] || zone;
+      const row = document.createElement("div");
+      row.className = "clockRow";
+      const label = document.createElement("span");
+      label.className = "clockName"; label.textContent = name;
+      const time = document.createElement("span");
+      time.className = "clockTime";
+      try { time.textContent = new Intl.DateTimeFormat("de-DE", { timeZone: zone, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date()); }
+      catch { time.textContent = "Ungültige Zeitzone"; }
+      const remove = document.createElement("button");
+      remove.className = "removeZone"; remove.type = "button"; remove.textContent = "×";
+      remove.setAttribute("aria-label", `${name} entfernen`);
+      remove.onclick = () => { saved._worldZones = saved._worldZones.filter(item => item !== zone); save(); renderClock(); };
+      row.append(label, time, remove); clockList.append(row);
+    }
+  };
+  root.getElementById("addZone").onclick = () => {
+    if (!saved._worldZones.includes(zoneSelect.value)) {
+      saved._worldZones.push(zoneSelect.value); save(); renderClock();
+    }
+  };
+  renderClock();
+  const clockTimer = setInterval(renderClock, 1000);
+  addEventListener("pagehide", () => clearInterval(clockTimer), { once: true });
+
   radioAudio.volume = Number.isFinite(saved._radioVolume) ? saved._radioVolume : 0.7;
   radioVolume.value = String(radioAudio.volume);
   radioButton.onclick = async () => {
@@ -209,7 +408,7 @@
     const check = box.querySelector("input");
     checks.set(p.id, check);
     check.checked = s.on;
-    check.onchange = () => { s.on = check.checked; save(); apply(p); };
+    check.onchange = () => { s.on = check.checked; save(); apply(p); if (p.id === "deletedLogger") renderDeletedLogs(); };
     if (p.input) {
       const field = document.createElement(p.input === "textarea" ? "textarea" : "input");
       if (p.input !== "textarea") field.type = p.input;
@@ -221,11 +420,118 @@
     }
     pluginList.append(box);
     apply(p);
+    if (p.id === "deletedLogger") renderDeletedLogs();
   }
 
+  function renderDeletedLogs() {
+    const list = root.getElementById("deletedLogs");
+    if (!list) return;
+    list.replaceChildren();
+    for (const entry of (saved._deletedLogs || []).slice(0, 50)) {
+      const row = document.createElement("div"); row.className = "deletedLog";
+      const when = document.createElement("span"); when.textContent = `${new Date(entry.at).toLocaleString("de-DE")}: `;
+      const text = document.createElement("span"); text.textContent = entry.text;
+      row.append(when, text); list.append(row);
+    }
+    root.getElementById("deletedLogPanel").hidden = !saved.deletedLogger?.on && !(saved._deletedLogs || []).length;
+  }
+  root.getElementById("clearDeletedLogs").onclick = () => { saved._deletedLogs = []; save(); renderDeletedLogs(); };
+  renderDeletedLogs();
+  let selectedForTranslation = "";
+  document.addEventListener("mouseup", () => { const selection = getSelection()?.toString().trim(); if (selection) selectedForTranslation = selection; }, true);
+  root.getElementById("translateButton").onclick = async () => {
+    const status = root.getElementById("translateStatus"), output = root.getElementById("translateResult");
+    const text = selectedForTranslation.trim();
+    if (!text) { status.textContent = "Markiere zuerst eine Nachricht im Chat."; return; }
+    if (new TextEncoder().encode(text).length > 500) { status.textContent = "Bitte höchstens 500 UTF-8-Bytes pro Anfrage markieren."; return; }
+    const from = root.getElementById("translateFrom").value, to = root.getElementById("translateTo").value;
+    status.textContent = "Übersetze…"; output.textContent = "";
+    try {
+      const params = new URLSearchParams({ q: text, langpair: `${from}|${to}`, mt: "1" });
+      const response = await fetch(`https://api.mymemory.translated.net/get?${params}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (data.responseStatus !== 200 || !data.responseData?.translatedText) throw new Error(data.responseDetails || "Übersetzung nicht verfügbar.");
+      output.textContent = data.responseData.translatedText; status.textContent = "Fertig.";
+    } catch (error) { status.textContent = `Übersetzung fehlgeschlagen: ${error.message}`; }
+  };
+
+  const customPlugins = () => Array.isArray(saved._customPlugins) ? saved._customPlugins : (saved._customPlugins = []);
+  const storeList = root.getElementById("storeList"), storeStatus = root.getElementById("storeStatus");
+  let storePlugins = [];
+  const makeCard = (title, description, detail) => {
+    const card = document.createElement("div"); card.className = "managerCard";
+    const name = document.createElement("div"); name.className = "managerTitle"; name.textContent = title;
+    const info = document.createElement("div"); info.className = "managerInfo"; info.textContent = description;
+    const meta = document.createElement("div"); meta.className = "managerInfo"; meta.textContent = detail;
+    card.append(name, info, meta); return card;
+  };
+  const renderCustom = () => {
+    for (const old of [...pluginList.querySelectorAll(".customCard")]) old.remove();
+    for (const plugin of customPlugins()) {
+      const card = makeCard(plugin.name, plugin.description, `v${plugin.version} · ${plugin.type === "css" ? "CSS" : "Kürzel"}`);
+      card.classList.add("customCard"); card.dataset.search = `${plugin.name} ${plugin.description} ${plugin.id}`.toLocaleLowerCase();
+      const actions = document.createElement("div"); actions.className = "managerActions";
+      const label = document.createElement("label"); label.textContent = "Aktiv";
+      const check = document.createElement("input"); check.type = "checkbox"; check.checked = !!plugin.enabled;
+      check.onchange = () => { plugin.enabled = check.checked; applyCustomPlugin(plugin); save(); };
+      label.append(check);
+      const exportButton = document.createElement("button"); exportButton.type = "button"; exportButton.textContent = "Exportieren";
+      exportButton.onclick = () => { const blob = new Blob([JSON.stringify({ id: plugin.id, name: plugin.name, description: plugin.description, version: plugin.version, type: plugin.type, code: plugin.code }, null, 2)], { type: "application/json" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `${plugin.id}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+      const removeButton = document.createElement("button"); removeButton.type = "button"; removeButton.textContent = "Entfernen";
+      removeButton.onclick = () => { applyCustomPlugin({ ...plugin, enabled: false }); saved._customPlugins = customPlugins().filter(item => item.id !== plugin.id); save(); renderCustom(); renderStore(); };
+      actions.append(label, exportButton, removeButton); card.append(actions); pluginList.append(card); applyCustomPlugin(plugin);
+    }
+  };
+  const installPackage = raw => {
+    const normalized = normalizePlugin(raw), current = customPlugins().find(item => item.id === normalized.id);
+    const installed = { ...normalized, enabled: current ? !!current.enabled : true };
+    if (current) Object.assign(current, installed); else saved._customPlugins.push(installed);
+    save(); applyCustomPlugin(installed); renderCustom(); renderStore(); return installed;
+  };
+  const renderStore = () => {
+    storeList.replaceChildren();
+    const query = root.getElementById("search").value.trim().toLocaleLowerCase();
+    for (const raw of storePlugins) {
+      let plugin; try { plugin = normalizePlugin(raw); } catch { continue; }
+      if (!`${plugin.name} ${plugin.description} ${plugin.id}`.toLocaleLowerCase().includes(query)) continue;
+      const current = customPlugins().find(item => item.id === plugin.id);
+      const card = makeCard(plugin.name, plugin.description, `Store-Version ${plugin.version} · ${plugin.type === "css" ? "CSS" : "Kürzel"}`);
+      const button = document.createElement("button"); button.type = "button"; button.className = "managerButton";
+      const newer = current && compareVersions(plugin.version, current.version) > 0;
+      button.textContent = !current ? "Installieren" : newer ? `Aktualisieren auf ${plugin.version}` : "Installiert";
+      button.disabled = !!current && !newer;
+      button.onclick = () => { try { installPackage(plugin); storeStatus.textContent = `${plugin.name} installiert.`; } catch (error) { storeStatus.textContent = error.message; } };
+      card.append(button); storeList.append(card);
+    }
+  };
+  const loadStore = async () => {
+    storeStatus.textContent = "Lade Plugin-Store…";
+    for (const url of ["https://raw.githubusercontent.com/lukasrickes540-oss/malvo-plagin/main/plugin-store.json", chrome.runtime.getURL("plugin-store.json")]) {
+      try {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (data.schemaVersion !== 1 || !Array.isArray(data.plugins)) throw new Error("Ungültiger Store-Katalog.");
+        storePlugins = data.plugins; storeStatus.textContent = `${storePlugins.length} Plugins verfügbar.`; renderStore(); return;
+      } catch (error) { storeStatus.textContent = `Store lädt lokal: ${error.message}`; }
+    }
+    storeStatus.textContent = "Plugin-Store konnte nicht geladen werden.";
+  };
+  renderCustom();
+  root.getElementById("refreshStore").onclick = loadStore;
+  root.getElementById("createPlugin").onclick = () => {
+    try { const plugin = installPackage({ id: root.getElementById("devId").value, name: root.getElementById("devName").value, description: root.getElementById("devDescription").value, version: root.getElementById("devVersion").value, type: root.getElementById("devType").value, code: root.getElementById("devCode").value }); root.getElementById("devStatus").textContent = `${plugin.name} installiert.`; }
+    catch (error) { root.getElementById("devStatus").textContent = error.message; }
+  };
+  root.getElementById("importPlugin").onclick = () => root.getElementById("importFile").click();
+  root.getElementById("importFile").onchange = async e => { const file = e.target.files?.[0]; if (!file) return; try { const plugin = installPackage(JSON.parse(await file.text())); root.getElementById("devStatus").textContent = `${plugin.name} importiert.`; } catch (error) { root.getElementById("devStatus").textContent = `Import fehlgeschlagen: ${error.message}`; } e.target.value = ""; };
+  const setTab = tab => { for (const button of root.querySelectorAll("#pluginTabs [data-tab]")) button.setAttribute("aria-selected", String(button.dataset.tab === tab)); pluginList.hidden = tab !== "installed"; root.getElementById("storePane").hidden = tab !== "store"; root.getElementById("developerPane").hidden = tab !== "developer"; root.getElementById("disableAll").hidden = tab !== "installed"; if (tab === "store" && !storePlugins.length) loadStore(); };
+  root.getElementById("pluginTabs").onclick = e => { const button = e.target.closest("[data-tab]"); if (button) setTab(button.dataset.tab); };
   root.getElementById("search").addEventListener("input", e => {
     const query = e.target.value.trim().toLocaleLowerCase();
     for (const box of pluginList.children) box.hidden = !box.dataset.search.includes(query);
+    renderStore();
   });
   root.getElementById("disableAll").onclick = () => {
     for (const p of plugins) {
@@ -233,6 +539,8 @@
       checks.get(p.id).checked = false;
       apply(p);
     }
+    for (const plugin of customPlugins()) { plugin.enabled = false; applyCustomPlugin(plugin); }
+    renderCustom();
     save();
   };
 

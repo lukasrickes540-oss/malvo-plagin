@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "id": "warm-reading",
+      "name": "Warm lesen",
+      "description": "Gibt der Chatoberfläche einen leicht warmen Farbton.",
+      "version": "1.0.0",
+      "type": "css",
+      "code": "body{filter:sepia(.10) saturate(.94)}"
+    },
+    {
+      "id": "quick-greetings",
+      "name": "Schnelle Grüße",
+      "description": "Fügt praktische Begrüßungs-Kürzel hinzu.",
+      "version": "1.0.0",
+      "type": "snippets",
+      "code": "/moin=Guten Morgen zusammen!\n/abend=Schönen Abend euch!\n/danke=Danke dir!"
+    },
+    {
+      "id": "soft-media",
+      "name": "Ruhige Medien",
+      "description": "Zeigt Medien etwas dezenter an.",
+      "version": "1.0.0",
+      "type": "css",
+      "code": "img,video,iframe{opacity:.72}"
+    }
+  ]
+}
