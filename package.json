@@ -1,11 +1,50 @@
 {
   "name": "malvocord-desktop",
   "version": "0.1.0",
+  "description": "MalvoCord desktop app",
   "main": "main.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lukasrickes540-oss/malvo-plagin.git"
+  },
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis --publish never",
+    "release": "electron-builder --win nsis --publish always"
+  },
+  "build": {
+    "appId": "eu.malvo.malvocord",
+    "productName": "MalvoCord",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "malvocord/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "lukasrickes540-oss",
+      "repo": "malvo-plagin"
+    },
+    "artifactName": "MalvoCord-Setup-${version}.${ext}"
   },
   "devDependencies": {
-    "electron": "^45.8.3"
+    "electron": "^45.8.3",
+    "electron-builder": "^26.7.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

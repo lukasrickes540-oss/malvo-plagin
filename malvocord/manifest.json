@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "MalvoCord",
+  "version": "0.1.0",
+  "description": "Plugins für MALVO Chat",
+  "permissions": ["storage"],
+  "content_scripts": [
+    { "matches": ["https://malvo.eu/*"], "js": ["malvocord.js"], "run_at": "document_idle" }
+  ]
+}
