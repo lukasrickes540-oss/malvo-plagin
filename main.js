@@ -33,10 +33,16 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => BrowserWindow.getAllWindows()[0]?.focus());
   app.whenReady().then(async () => {
-    const ext = path.join(__dirname, "malvocord");
-    if (fs.existsSync(path.join(ext, "manifest.json"))) {
-      const ses = session.defaultSession;
-      await (ses.extensions ?? ses).loadExtension(ext);
+    const ext = app.isPackaged
+      ? path.join(process.resourcesPath, "app.asar.unpacked", "malvocord")
+      : path.join(__dirname, "malvocord");
+    try {
+      if (fs.existsSync(path.join(ext, "manifest.json"))) {
+        const ses = session.defaultSession;
+        await (ses.extensions ?? ses).loadExtension(ext);
+      }
+    } catch (err) {
+      console.error("[MalvoCord] Erweiterung konnte nicht geladen werden:", err);
     }
     await createWindow();
     startAutoUpdates();
