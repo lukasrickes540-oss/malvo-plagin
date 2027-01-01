@@ -324,33 +324,43 @@
     :focus-visible{outline:2px solid #b7a6ff;outline-offset:2px}
     @keyframes in{from{opacity:0;transform:translateY(8px)}}
     @media (prefers-reduced-motion:reduce){#panel{animation:none}}
+  
+    /* Neues Design */
+    [hidden]{display:none!important}
+    #panel{display:flex;flex-direction:column;overflow:hidden;padding:0;width:min(380px,calc(100vw - 32px));height:min(620px,calc(100vh - 170px));max-height:calc(100vh - 24px);max-width:calc(100vw - 24px);min-width:300px;min-height:300px;background:#15121f;border-color:#35304b;border-radius:18px;box-shadow:0 18px 50px #0009}
+    #panelHeader{flex:none;padding:12px 16px;border:0}
+    h2{font-size:19px}
+    button{min-height:34px;transition:background-color .15s,filter .15s}
+    button:hover:not(:disabled):not(#open){filter:brightness(1.2)}
+    #mainTabs{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0 12px;padding:4px;border-radius:12px;background:#0f0d18}
+    #mainTabs button{border:0;border-radius:9px;background:transparent;color:#eeecf6;cursor:pointer;font-weight:600}
+    #mainTabs button[aria-selected=true]{background:#7c4dff;color:#fff}
+    #body{flex:1;min-height:0;overflow:auto;padding:2px 12px 12px;scrollbar-width:thin;scrollbar-color:#46415c transparent}
+    .pane{animation:in .18s ease-out}
+    .widget,#pluginList>section,.managerCard{margin-top:10px;padding:12px 14px;border:0;border-radius:13px;background:#1e1a2c}
+    p,.managerInfo{color:#b4aec9;line-height:1.5}
+    label{align-items:center}
+    input[type=checkbox]{appearance:none;flex:none;position:relative;width:44px;height:26px;margin:0;border-radius:13px;background:#46415c;cursor:pointer;transition:background-color .18s}
+    input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s}
+    input[type=checkbox]:checked{background:#7c4dff}
+    input[type=checkbox]:checked::after{transform:translateX(18px)}
+    #footer{flex:none;border-top:1px solid #35304b;background:#241c40;padding:10px 14px}
+    #radio{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;margin:0;padding:0;border:0;background:none}
+    #radioTitle{flex:1}
+    #radioRow{order:3;width:100%}
+    #radioStatus{margin:0;color:#cfc6f0}
+    #updateStatus:empty{display:none}
+    #updateStatus{margin:0 0 6px}
+    #updateButton{margin:0 0 8px}
+    #search{padding:10px 12px}
+    @media (prefers-reduced-motion:reduce){.pane{animation:none}button,input[type=checkbox],input[type=checkbox]::after{transition:none}}
   </style>
   <button id="open" title="MalvoCord (Alt+M)" aria-label="MalvoCord öffnen"><img id="openLogo" alt="MalvoCord"></button>
   <div id="panel" role="dialog" aria-label="MalvoCord Einstellungen" hidden>
     <header id="panelHeader"><h2>MalvoCord</h2><button id="close" title="Schließen" aria-label="Schließen">×</button></header>
-    <section id="branding" class="widget"><div class="widgetTitle">Logo</div><p>Eigenes PNG-, JPG-, WEBP- oder GIF-Bild auswählen. Es bleibt lokal gespeichert.</p><input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Eigenes Logo auswählen"><button id="resetLogo" type="button">Standardlogo wiederherstellen</button><div id="logoStatus" role="status" aria-live="polite"></div></section>
-    <section id="radio" aria-label="VexoraHost Radio">
-      <div id="radioTitle">VexoraHost Radio</div>
-      <audio id="radioAudio" preload="none" src="https://stream.laut.fm/vexorahost"></audio>
-      <div id="radioRow"><button id="radioPlay" type="button">▶ Abspielen</button><input id="radioVolume" type="range" min="0" max="1" step="0.05" aria-label="Radio-Lautstärke"></div>
-      <div id="radioStatus" aria-live="polite">Bereit</div>
-    </section>
-    <div id="updateStatus" role="status" aria-live="polite"></div>
-    <button id="updateButton" type="button" hidden>Update installieren</button>
-    <section id="notesPanel" class="widget">
-      <div class="widgetTitle">Mini-Notizblock <span id="notesSaved"></span></div>
-      <textarea id="notesInput" maxlength="4000" placeholder="Notiz für dich…"></textarea>
-    </section>
-    <section id="worldClock" class="widget">
-      <div class="widgetTitle">Uhr für deine Community</div>
-      <div id="zoneControls">
-        <select id="zoneSelect" aria-label="Zeitzone hinzufügen"></select>
-        <button id="addZone" type="button">Hinzufügen</button>
-      </div>
-      <div id="clockList"></div>
-    </section>
-    <section id="deletedLogPanel" class="widget"><div class="widgetTitle">Gelöschte Nachrichten</div><p>Nur lokal gespeichert, maximal 50 Einträge.</p><div id="deletedLogs"></div><button id="clearDeletedLogs" type="button">Verlauf löschen</button></section>
-    <section id="translator" class="widget"><div class="widgetTitle">MALVO Übersetzer</div><p>Markiere Chattext und übersetze ihn auf Knopfdruck. Der markierte Text wird an MyMemory gesendet.</p><div id="translateControls"><select id="translateFrom" aria-label="Ausgangssprache"><option value="en">Englisch</option><option value="de">Deutsch</option><option value="fr">Französisch</option><option value="es">Spanisch</option><option value="it">Italienisch</option><option value="nl">Niederländisch</option><option value="pl">Polnisch</option><option value="pt">Portugiesisch</option><option value="ru">Russisch</option><option value="ja">Japanisch</option></select><span>→</span><select id="translateTo" aria-label="Zielsprache"><option value="de">Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option><option value="es">Spanisch</option><option value="it">Italienisch</option><option value="nl">Niederländisch</option><option value="pl">Polnisch</option><option value="pt">Portugiesisch</option><option value="ru">Russisch</option><option value="ja">Japanisch</option></select></div><button id="translateButton" class="managerButton" type="button">Auswahl übersetzen</button><div id="translateStatus" role="status" aria-live="polite"></div><div id="translateResult" class="managerInfo"></div></section>
+    <nav id="mainTabs" role="tablist"><button type="button" data-pane="plugins" aria-selected="true">Plugins</button><button type="button" data-pane="tools" aria-selected="false">Werkzeuge</button><button type="button" data-pane="look" aria-selected="false">Aussehen</button></nav>
+    <div id="body">
+    <div class="pane" data-name="plugins">
     <input id="search" type="search" placeholder="Plugins suchen…" aria-label="Plugins suchen">
     <div id="pluginTabs" role="tablist">
       <button type="button" data-tab="installed" aria-selected="true">Installiert</button>
@@ -377,6 +387,37 @@
       <input id="importFile" type="file" accept=".json,application/json" hidden>
       <button id="importPlugin" class="managerButton" type="button">Plugin-Paket importieren</button>
     </div>
+    </div>
+    <div class="pane" data-name="tools" hidden>
+    <section id="notesPanel" class="widget">
+      <div class="widgetTitle">Mini-Notizblock <span id="notesSaved"></span></div>
+      <textarea id="notesInput" maxlength="4000" placeholder="Notiz für dich…"></textarea>
+    </section>
+    <section id="worldClock" class="widget">
+      <div class="widgetTitle">Uhr für deine Community</div>
+      <div id="zoneControls">
+        <select id="zoneSelect" aria-label="Zeitzone hinzufügen"></select>
+        <button id="addZone" type="button">Hinzufügen</button>
+      </div>
+      <div id="clockList"></div>
+    </section>
+    <section id="deletedLogPanel" class="widget"><div class="widgetTitle">Gelöschte Nachrichten</div><p>Nur lokal gespeichert, maximal 50 Einträge.</p><div id="deletedLogs"></div><button id="clearDeletedLogs" type="button">Verlauf löschen</button></section>
+    <section id="translator" class="widget"><div class="widgetTitle">MALVO Übersetzer</div><p>Markiere Chattext und übersetze ihn auf Knopfdruck. Der markierte Text wird an MyMemory gesendet.</p><div id="translateControls"><select id="translateFrom" aria-label="Ausgangssprache"><option value="en">Englisch</option><option value="de">Deutsch</option><option value="fr">Französisch</option><option value="es">Spanisch</option><option value="it">Italienisch</option><option value="nl">Niederländisch</option><option value="pl">Polnisch</option><option value="pt">Portugiesisch</option><option value="ru">Russisch</option><option value="ja">Japanisch</option></select><span>→</span><select id="translateTo" aria-label="Zielsprache"><option value="de">Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option><option value="es">Spanisch</option><option value="it">Italienisch</option><option value="nl">Niederländisch</option><option value="pl">Polnisch</option><option value="pt">Portugiesisch</option><option value="ru">Russisch</option><option value="ja">Japanisch</option></select></div><button id="translateButton" class="managerButton" type="button">Auswahl übersetzen</button><div id="translateStatus" role="status" aria-live="polite"></div><div id="translateResult" class="managerInfo"></div></section>
+    </div>
+    <div class="pane" data-name="look" hidden>
+    <section id="branding" class="widget"><div class="widgetTitle">Logo</div><p>Eigenes PNG-, JPG-, WEBP- oder GIF-Bild auswählen. Es bleibt lokal gespeichert.</p><input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Eigenes Logo auswählen"><button id="resetLogo" type="button">Standardlogo wiederherstellen</button><div id="logoStatus" role="status" aria-live="polite"></div></section>
+    </div>
+    </div>
+    <footer id="footer">
+    <div id="updateStatus" role="status" aria-live="polite"></div>
+    <button id="updateButton" type="button" hidden>Update installieren</button>
+    <section id="radio" aria-label="VexoraHost Radio">
+      <div id="radioTitle">VexoraHost Radio</div>
+      <audio id="radioAudio" preload="none" src="https://stream.laut.fm/vexorahost"></audio>
+      <div id="radioRow"><button id="radioPlay" type="button">▶ Abspielen</button><input id="radioVolume" type="range" min="0" max="1" step="0.05" aria-label="Radio-Lautstärke"></div>
+      <div id="radioStatus" aria-live="polite">Bereit</div>
+    </section>
+    </footer>
   </div>`;
 
   const panel = root.getElementById("panel");
@@ -618,6 +659,14 @@
     save();
   };
 
+  root.getElementById("mainTabs").onclick = e => {
+    const button = e.target.closest("[data-pane]");
+    if (!button) return;
+    for (const tab of root.querySelectorAll("#mainTabs [data-pane]")) tab.setAttribute("aria-selected", String(tab === button));
+    for (const pane of root.querySelectorAll(".pane")) pane.hidden = pane.dataset.name !== button.dataset.pane;
+    root.getElementById("body").scrollTop = 0;
+  };
+
   const toggle = () => { panel.hidden = !panel.hidden; };
   root.getElementById("close").onclick = () => { panel.hidden = true; };
   const updateStatus = root.getElementById("updateStatus");
@@ -660,8 +709,8 @@
 
   const openButton = root.getElementById("open");
   const panelSize = () => ({
-    width: panel.offsetWidth || Math.min(340, innerWidth - 32),
-    height: panel.offsetHeight || Math.min(520, innerHeight - 170)
+    width: panel.offsetWidth || Math.min(380, innerWidth - 32),
+    height: panel.offsetHeight || Math.min(620, innerHeight - 170)
   });
   const setPanelPosition = (x, y) => {
     const size = panelSize();
