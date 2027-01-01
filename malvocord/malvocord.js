@@ -90,6 +90,59 @@
       }
     },
     {
+      id: "copyMessages", name: "Nachrichten kopieren", info: "Zeigt beim Darüberfahren über eine Nachricht einen Kopieren-Knopf.",
+      start() {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.id = "mc-copy-message-button";
+        button.textContent = "Kopieren";
+        button.setAttribute("aria-label", "Nachricht in die Zwischenablage kopieren");
+        const off = style(`#mc-copy-message-button{position:fixed;z-index:2147483646;padding:5px 9px;border:1px solid #55468d;border-radius:7px;background:#211b35;color:#fff;font:12px "Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px #0008}#mc-copy-message-button[hidden]{display:none}`);
+        button.hidden = true;
+        document.documentElement.append(button);
+        let currentText = "", hideTimer;
+        const findMessage = target => target instanceof Element ? (target.closest("[data-message-id]") || target.closest('[data-testid*="message-content" i]') || target.closest('[class*="messageContent" i]')) : null;
+        const showFor = target => {
+          const message = findMessage(target);
+          if (!message) return;
+          currentText = (message.innerText || message.textContent || "").trim();
+          if (!currentText) return;
+          clearTimeout(hideTimer);
+          const rect = message.getBoundingClientRect();
+          button.style.left = `${Math.max(4, Math.min(innerWidth - 92, rect.right - 88))}px`;
+          button.style.top = `${Math.max(4, Math.min(innerHeight - 34, rect.top + 4))}px`;
+          button.hidden = false;
+          button.textContent = "Kopieren";
+        };
+        const onOver = event => { if (event.target !== button) showFor(event.target); else clearTimeout(hideTimer); };
+        const onOut = event => {
+          if (!findMessage(event.target) || event.relatedTarget === button || button.contains(event.relatedTarget)) return;
+          hideTimer = setTimeout(() => { button.hidden = true; }, 180);
+        };
+        const onFocus = event => showFor(event.target);
+        const fallbackCopy = text => {
+          const field = document.createElement("textarea"); field.value = text; field.style.position = "fixed"; field.style.opacity = "0";
+          document.body.append(field); field.select(); const ok = document.execCommand("copy"); field.remove(); return ok;
+        };
+        button.onclick = async event => {
+          event.preventDefault(); event.stopPropagation();
+          try {
+            if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(currentText);
+            else if (!fallbackCopy(currentText)) throw new Error("Kopieren nicht möglich");
+            button.textContent = "Kopiert!";
+          } catch {
+            try { if (fallbackCopy(currentText)) button.textContent = "Kopiert!"; else button.textContent = "Fehler"; }
+            catch { button.textContent = "Fehler"; }
+          }
+          setTimeout(() => { if (!button.hidden) button.textContent = "Kopieren"; }, 1200);
+        };
+        document.addEventListener("pointerover", onOver, true);
+        document.addEventListener("pointerout", onOut, true);
+        document.addEventListener("focusin", onFocus, true);
+        return () => { document.removeEventListener("pointerover", onOver, true); document.removeEventListener("pointerout", onOut, true); document.removeEventListener("focusin", onFocus, true); button.remove(); off(); clearTimeout(hideTimer); };
+      }
+    },
+    {
       id: "deletedLogger", name: "Deleted Message Logger", info: "Merkt lokal bis zu 50 angezeigte Nachrichten, wenn sie aus dem Chat entfernt werden.",
       start() {
         const observer = new MutationObserver(records => {

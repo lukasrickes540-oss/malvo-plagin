@@ -15,6 +15,7 @@ MalvoCord ist eine Desktop-App für [MALVO](https://malvo.eu/) mit einem kleinen
 - **Anzeigeoptionen:** Größere Schrift, eigener Hintergrund, mehr Kontrast, Medien ausblenden und Bewegungen reduzieren.
 - **Sichtschutz:** Verschleiert den Inhalt, wenn das App-Fenster den Fokus verliert.
 - **Streamer-Modus:** Verwischt erkannte private Chats, Nachrichtentexte und Namen, solange die Option eingeschaltet ist.
+- **Nachrichten kopieren:** Beim Darüberfahren über eine Nachricht erscheint ein Knopf, der den Text in die Zwischenablage kopiert.
 - **Deleted Message Logger:** Speichert lokal bis zu 50 kurze Vorschauen von erkannten Nachrichten, die aus dem Chat entfernt werden. Der Verlauf lässt sich im Menü löschen.
 - **MALVO Übersetzer:** Markiere Chattext, wähle Sprachen und übersetze ihn auf Knopfdruck. Dafür wird der markierte Text an MyMemory übertragen; pro Anfrage sind höchstens 500 UTF-8-Bytes möglich.
 - **Plugin-System 2.0:** Installiere Store-Plugins, schalte sie ein oder aus, aktualisiere sie und importiere/exportiere eigene Pakete. Eigene Plugins unterstützen CSS und Chat-Kürzel; Plugin-JavaScript wird nicht ausgeführt.
