@@ -7,6 +7,7 @@ MalvoCord ist eine Desktop-App für [MALVO](https://malvo.eu/) mit einem kleinen
 - **Verschiebbares Plugin-Fenster und MC-Knopf:** Zieh beides an eine passende Stelle. Die Positionen werden gespeichert.
 - **Plugin-Suche und Schnellschalter:** Filtere Einstellungen und schalte alle Plugins mit einem Klick aus.
 - **VexoraHost Radio:** Hör den Stream direkt im Menü und regel die Lautstärke.
+- **Sofort-Update:** Tippe `!update` im Chat und drücke Enter. MalvoCord sucht nach einer neuen Version und installiert sie direkt. Bei verfügbarem Update erscheint außerdem im Menü der Button **Jetzt installieren**.
 - **Eigene Kürzel:** Lege Chat-Kürzel als `Kürzel=Text` an, zum Beispiel `/brb=Bin gleich wieder da!`. Tippe das Kürzel und ein Leerzeichen im Chat.
 - **Kanäle aufklappen:** Öffnet erkannte eingeklappte Kategorien und „Mehr anzeigen“-Listen.
 - **Anzeigeoptionen:** Größere Schrift, eigener Hintergrund, mehr Kontrast, Medien ausblenden und Bewegungen reduzieren.

@@ -150,6 +150,9 @@
     #radioPlay{padding:7px 10px;border:0;border-radius:7px;background:#7c5cff;color:#fff;cursor:pointer}
     #radioVolume{flex:1;min-width:50px;accent-color:#7c5cff}
     #radioStatus{margin-top:5px;font-size:11px;color:#a9a5bd}
+    #updateStatus{min-height:16px;margin-top:8px;font-size:11px;color:#c5b8ff}
+    #updateButton{margin-top:6px;padding:6px 9px;border:0;border-radius:7px;background:#7c5cff;color:#fff;cursor:pointer}
+    #updateButton[hidden]{display:none}
     #search{width:100%;margin-top:10px;padding:8px;border-radius:8px;border:1px solid #322f44;background:#0f0e15;color:inherit}
     #disableAll{width:100%;margin-top:8px;padding:8px;border:1px solid #39354b;border-radius:8px;background:#242131;color:inherit;cursor:pointer}
     section{padding:12px 0;border-top:1px solid #322f44}
@@ -171,6 +174,8 @@
       <div id="radioRow"><button id="radioPlay" type="button">▶ Abspielen</button><input id="radioVolume" type="range" min="0" max="1" step="0.05" aria-label="Radio-Lautstärke"></div>
       <div id="radioStatus" aria-live="polite">Bereit</div>
     </section>
+    <div id="updateStatus" role="status" aria-live="polite"></div>
+    <button id="updateButton" type="button" hidden>Update installieren</button>
     <input id="search" type="search" placeholder="Plugins suchen…" aria-label="Plugins suchen">
     <button id="disableAll" type="button">Alle ausschalten</button>
     <div id="pluginList"></div>
@@ -233,6 +238,44 @@
 
   const toggle = () => { panel.hidden = !panel.hidden; };
   root.getElementById("close").onclick = () => { panel.hidden = true; };
+  const updateStatus = root.getElementById("updateStatus");
+  const updateButton = root.getElementById("updateButton");
+  const onUpdateStatus = () => {
+    const raw = document.documentElement.getAttribute("data-malvocord-update-status");
+    if (!raw) return;
+    try {
+      const status = JSON.parse(raw);
+      updateStatus.textContent = status.message || "";
+      updateButton.hidden = !["downloading", "ready"].includes(status.state);
+      updateButton.disabled = status.state !== "ready";
+      updateButton.textContent = status.state === "ready" ? "Jetzt installieren" : "Update wird geladen…";
+      panel.hidden = false;
+    } catch (error) { console.error("[MalvoCord] Update-Status", error); }
+  };
+  const updateObserver = new MutationObserver(onUpdateStatus);
+  updateObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-malvocord-update-status"] });
+  updateButton.onclick = () => document.documentElement.setAttribute("data-malvocord-update-request", "install");
+
+  const onUpdateCommand = e => {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    const target = e.target.closest?.("textarea,input,[contenteditable],[role=textbox]");
+    if (!target) return;
+    const isField = target.tagName === "TEXTAREA" || target.tagName === "INPUT";
+    const text = isField ? target.value : target.innerText || target.textContent || "";
+    if (text.trim().toLocaleLowerCase() !== "!update") return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    if (isField) {
+      const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(target), "value")?.set;
+      if (setter) setter.call(target, ""); else target.value = "";
+    } else target.textContent = "";
+    target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+    updateStatus.textContent = "Suche nach Updates…";
+    updateButton.hidden = true;
+    panel.hidden = false;
+    document.documentElement.setAttribute("data-malvocord-update-request", "check");
+  };
+  document.addEventListener("keydown", onUpdateCommand, true);
+
   const openButton = root.getElementById("open");
   const savedPosition = saved._buttonPosition;
   if (savedPosition && Number.isFinite(savedPosition.x) && Number.isFinite(savedPosition.y)) {
