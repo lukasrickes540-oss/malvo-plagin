@@ -18,6 +18,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run release
+      - run: npm run build:win
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MalvoCord ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/MalvoCord-Setup-*.exe
+            dist/MalvoCord-Setup-*.exe.blockmap
+            dist/latest.yml
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
