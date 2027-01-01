@@ -7,6 +7,7 @@ MalvoCord ist eine Desktop-App für [MALVO](https://malvo.eu/) mit einem kleinen
 - **Verschiebbares Plugin-Fenster und MC-Knopf:** Zieh beides an eine passende Stelle. Die Positionen werden gespeichert.
 - **Plugin-Suche und Schnellschalter:** Filtere Einstellungen und schalte alle Plugins mit einem Klick aus.
 - **VexoraHost Radio:** Hör den Stream direkt im Menü und regel die Lautstärke.
+- **Eigenes Logo:** Das MalvoCord-Symbol lässt sich im Menü durch ein lokales PNG-, JPG-, WEBP- oder GIF-Bild bis 2 MB ersetzen.
 - **Mini-Notizblock:** Notizen werden lokal gespeichert.
 - **Weltuhr:** Füge Zeitzonen hinzu oder entferne sie; die Uhr aktualisiert sich jede Sekunde.
 - **Sofort-Update:** Tippe `!update` im Chat und drücke Enter. MalvoCord sucht nach einer neuen Version und installiert sie direkt. Bei verfügbarem Update erscheint außerdem im Menü der Button **Jetzt installieren**.

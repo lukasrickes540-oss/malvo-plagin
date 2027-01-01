@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MalvoCord",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "description": "Plugins für MALVO Chat",
   "permissions": [
     "storage"
@@ -20,5 +20,11 @@
   "host_permissions": [
     "https://raw.githubusercontent.com/lukasrickes540-oss/malvo-plagin/*",
     "https://api.mymemory.translated.net/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["logo.svg"],
+      "matches": ["https://malvo.eu/*"]
+    }
   ]
 }

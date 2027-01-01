@@ -266,7 +266,7 @@
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
     *{box-sizing:border-box;font-family:"Segoe UI",system-ui,sans-serif}
-    #open{position:fixed;right:16px;bottom:88px;z-index:2147483647;width:44px;height:44px;border:0;border-radius:14px;background:#7c5cff;color:#fff;font-weight:700;cursor:grab;touch-action:none;user-select:none}#open:active{cursor:grabbing}
+    #open{position:fixed;right:16px;bottom:88px;z-index:2147483647;width:44px;height:44px;border:0;border-radius:14px;background:transparent;color:#fff;font-weight:700;cursor:grab;touch-action:none;user-select:none;padding:0;overflow:hidden}#open img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}#open:active{cursor:grabbing}
     #panel{position:fixed;right:16px;bottom:144px;z-index:2147483647;width:min(340px,calc(100vw - 32px));max-height:min(520px,calc(100vh - 170px));overflow:auto;padding:16px;border-radius:16px;background:#17161f;color:#eeecf6;border:1px solid #322f44;animation:in .18s ease-out;resize:both;min-width:260px;min-height:180px}
     #panel[hidden]{display:none}
     #panelHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid #322f44;cursor:grab;touch-action:none;user-select:none}
@@ -286,6 +286,9 @@
     .widgetTitle{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700}
     #notesInput{width:100%;min-height:84px;max-height:180px;margin-top:8px;padding:8px;resize:vertical;border:1px solid #322f44;border-radius:8px;background:#0f0e15;color:inherit}
     #notesSaved{font-size:10px;font-weight:400;color:#a9a5bd}
+    #logoFile{display:block;width:100%;margin-top:8px;font-size:11px;color:#a9a5bd}
+    #resetLogo{margin-top:7px;padding:6px 8px;border:1px solid #39354b;border-radius:6px;background:#242131;color:inherit;cursor:pointer;font-size:11px}
+    #logoStatus{min-height:14px;margin-top:5px;font-size:11px;color:#a9a5bd}
     #deletedLogs{max-height:150px;overflow:auto;margin-top:8px;font-size:11px}
     .deletedLog{padding:6px 0;border-top:1px solid #322f44;overflow-wrap:anywhere}
     #clearDeletedLogs{margin-top:7px;padding:5px 8px;border:1px solid #39354b;border-radius:6px;background:#242131;color:inherit;cursor:pointer;font-size:11px}
@@ -322,9 +325,10 @@
     @keyframes in{from{opacity:0;transform:translateY(8px)}}
     @media (prefers-reduced-motion:reduce){#panel{animation:none}}
   </style>
-  <button id="open" title="MalvoCord (Alt+M)">MC</button>
+  <button id="open" title="MalvoCord (Alt+M)" aria-label="MalvoCord öffnen"><img id="openLogo" alt="MalvoCord"></button>
   <div id="panel" role="dialog" aria-label="MalvoCord Einstellungen" hidden>
     <header id="panelHeader"><h2>MalvoCord</h2><button id="close" title="Schließen" aria-label="Schließen">×</button></header>
+    <section id="branding" class="widget"><div class="widgetTitle">Logo</div><p>Eigenes PNG-, JPG-, WEBP- oder GIF-Bild auswählen. Es bleibt lokal gespeichert.</p><input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Eigenes Logo auswählen"><button id="resetLogo" type="button">Standardlogo wiederherstellen</button><div id="logoStatus" role="status" aria-live="polite"></div></section>
     <section id="radio" aria-label="VexoraHost Radio">
       <div id="radioTitle">VexoraHost Radio</div>
       <audio id="radioAudio" preload="none" src="https://stream.laut.fm/vexorahost"></audio>
@@ -377,6 +381,23 @@
 
   const panel = root.getElementById("panel");
   const pluginList = root.getElementById("pluginList");
+  const openLogo = root.getElementById("openLogo");
+  const defaultLogo = chrome.runtime.getURL("logo.svg");
+  const renderLogo = () => { openLogo.src = saved._logoDataUrl || defaultLogo; };
+  renderLogo();
+  root.getElementById("logoFile").onchange = event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const status = root.getElementById("logoStatus");
+    if (!new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]).has(file.type)) { status.textContent = "Bitte PNG, JPG, WEBP oder GIF auswählen."; event.target.value = ""; return; }
+    if (file.size > 2 * 1024 * 1024) { status.textContent = "Das Bild darf höchstens 2 MB groß sein."; event.target.value = ""; return; }
+    const reader = new FileReader();
+    reader.onload = () => { saved._logoDataUrl = String(reader.result || ""); save(); renderLogo(); status.textContent = "Eigenes Logo gespeichert."; };
+    reader.onerror = () => { status.textContent = "Das Bild konnte nicht geladen werden."; };
+    reader.readAsDataURL(file);
+    event.target.value = "";
+  };
+  root.getElementById("resetLogo").onclick = () => { delete saved._logoDataUrl; save(); renderLogo(); root.getElementById("logoStatus").textContent = "Standardlogo wiederhergestellt."; };
   const radioAudio = root.getElementById("radioAudio");
   const radioButton = root.getElementById("radioPlay");
   const radioStatus = root.getElementById("radioStatus");
