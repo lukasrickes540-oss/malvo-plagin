@@ -138,9 +138,20 @@
   root.innerHTML = `<style>
     *{box-sizing:border-box;font-family:"Segoe UI",system-ui,sans-serif}
     #open{position:fixed;right:16px;bottom:88px;z-index:2147483647;width:44px;height:44px;border:0;border-radius:14px;background:#7c5cff;color:#fff;font-weight:700;cursor:grab;touch-action:none;user-select:none}#open:active{cursor:grabbing}
-    #panel{position:fixed;right:16px;bottom:144px;z-index:2147483647;width:min(340px,calc(100vw - 32px));max-height:min(520px,calc(100vh - 170px));overflow:auto;padding:16px;border-radius:16px;background:#17161f;color:#eeecf6;border:1px solid #322f44;animation:in .18s ease-out}
+    #panel{position:fixed;right:16px;bottom:144px;z-index:2147483647;width:min(340px,calc(100vw - 32px));max-height:min(520px,calc(100vh - 170px));overflow:auto;padding:16px;border-radius:16px;background:#17161f;color:#eeecf6;border:1px solid #322f44;animation:in .18s ease-out;resize:both;min-width:260px;min-height:180px}
     #panel[hidden]{display:none}
-    h2{margin:0 0 4px;font-size:17px}
+    #panelHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid #322f44;cursor:grab;touch-action:none;user-select:none}
+    #panelHeader:active{cursor:grabbing}
+    h2{margin:0;font-size:17px}
+    #close{border:0;background:transparent;color:#a9a5bd;font-size:22px;line-height:1;cursor:pointer}
+    #radio{margin-top:10px;padding:10px;border:1px solid #322f44;border-radius:10px;background:#111018}
+    #radioTitle{font-size:13px;font-weight:700}
+    #radioRow{display:flex;align-items:center;gap:8px;margin-top:8px}
+    #radioPlay{padding:7px 10px;border:0;border-radius:7px;background:#7c5cff;color:#fff;cursor:pointer}
+    #radioVolume{flex:1;min-width:50px;accent-color:#7c5cff}
+    #radioStatus{margin-top:5px;font-size:11px;color:#a9a5bd}
+    #search{width:100%;margin-top:10px;padding:8px;border-radius:8px;border:1px solid #322f44;background:#0f0e15;color:inherit}
+    #disableAll{width:100%;margin-top:8px;padding:8px;border:1px solid #39354b;border-radius:8px;background:#242131;color:inherit;cursor:pointer}
     section{padding:12px 0;border-top:1px solid #322f44}
     label{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:14px;cursor:pointer}
     input[type=checkbox]{width:18px;height:18px;accent-color:#7c5cff}
@@ -152,14 +163,46 @@
     @media (prefers-reduced-motion:reduce){#panel{animation:none}}
   </style>
   <button id="open" title="MalvoCord (Alt+M)">MC</button>
-  <div id="panel" hidden><h2>MalvoCord</h2></div>`;
+  <div id="panel" role="dialog" aria-label="MalvoCord Einstellungen" hidden>
+    <header id="panelHeader"><h2>MalvoCord</h2><button id="close" title="Schließen" aria-label="Schließen">×</button></header>
+    <section id="radio" aria-label="VexoraHost Radio">
+      <div id="radioTitle">VexoraHost Radio</div>
+      <audio id="radioAudio" preload="none" src="https://stream.laut.fm/vexorahost"></audio>
+      <div id="radioRow"><button id="radioPlay" type="button">▶ Abspielen</button><input id="radioVolume" type="range" min="0" max="1" step="0.05" aria-label="Radio-Lautstärke"></div>
+      <div id="radioStatus" aria-live="polite">Bereit</div>
+    </section>
+    <input id="search" type="search" placeholder="Plugins suchen…" aria-label="Plugins suchen">
+    <button id="disableAll" type="button">Alle ausschalten</button>
+    <div id="pluginList"></div>
+  </div>`;
 
   const panel = root.getElementById("panel");
+  const pluginList = root.getElementById("pluginList");
+  const radioAudio = root.getElementById("radioAudio");
+  const radioButton = root.getElementById("radioPlay");
+  const radioStatus = root.getElementById("radioStatus");
+  const radioVolume = root.getElementById("radioVolume");
+  radioAudio.volume = Number.isFinite(saved._radioVolume) ? saved._radioVolume : 0.7;
+  radioVolume.value = String(radioAudio.volume);
+  radioButton.onclick = async () => {
+    if (!radioAudio.paused) { radioAudio.pause(); return; }
+    radioStatus.textContent = "Verbinde…";
+    try { await radioAudio.play(); }
+    catch (error) { radioStatus.textContent = "Stream konnte nicht gestartet werden."; console.error("[MalvoCord] Radio", error); }
+  };
+  radioAudio.addEventListener("playing", () => { radioButton.textContent = "❚❚ Pause"; radioStatus.textContent = "Läuft"; });
+  radioAudio.addEventListener("pause", () => { radioButton.textContent = "▶ Abspielen"; if (!radioAudio.error) radioStatus.textContent = "Pausiert"; });
+  radioAudio.addEventListener("waiting", () => { radioStatus.textContent = "Puffer…"; });
+  radioAudio.addEventListener("error", () => { radioStatus.textContent = "Stream nicht erreichbar."; });
+  radioVolume.oninput = () => { radioAudio.volume = Number(radioVolume.value); saved._radioVolume = radioAudio.volume; save(); };
+  const checks = new Map();
   for (const p of plugins) {
     const s = saved[p.id] ||= { on: false, value: p.def };
     const box = document.createElement("section");
+    box.dataset.search = `${p.name} ${p.info}`.toLocaleLowerCase();
     box.innerHTML = `<label><span>${p.name}</span><input type="checkbox"></label><p>${p.info}</p>`;
     const check = box.querySelector("input");
+    checks.set(p.id, check);
     check.checked = s.on;
     check.onchange = () => { s.on = check.checked; save(); apply(p); };
     if (p.input) {
@@ -171,11 +214,25 @@
       field.onchange = () => { s.value = field.value; save(); apply(p); };
       box.append(field);
     }
-    panel.append(box);
+    pluginList.append(box);
     apply(p);
   }
 
+  root.getElementById("search").addEventListener("input", e => {
+    const query = e.target.value.trim().toLocaleLowerCase();
+    for (const box of pluginList.children) box.hidden = !box.dataset.search.includes(query);
+  });
+  root.getElementById("disableAll").onclick = () => {
+    for (const p of plugins) {
+      saved[p.id].on = false;
+      checks.get(p.id).checked = false;
+      apply(p);
+    }
+    save();
+  };
+
   const toggle = () => { panel.hidden = !panel.hidden; };
+  root.getElementById("close").onclick = () => { panel.hidden = true; };
   const openButton = root.getElementById("open");
   const savedPosition = saved._buttonPosition;
   if (savedPosition && Number.isFinite(savedPosition.x) && Number.isFinite(savedPosition.y)) {
@@ -223,6 +280,52 @@
     openButton.style.top = `${Math.max(0, saved._buttonPosition.y)}px`;
     save();
   });
+  const panelPosition = saved._panelPosition;
+  if (panelPosition && Number.isFinite(panelPosition.x) && Number.isFinite(panelPosition.y)) {
+    panel.style.left = `${Math.max(0, Math.min(innerWidth - 260, panelPosition.x))}px`;
+    panel.style.top = `${Math.max(0, Math.min(innerHeight - 180, panelPosition.y))}px`;
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+  }
+  const panelHeader = root.getElementById("panelHeader");
+  let panelDrag = null;
+  let panelDidDrag = false;
+  panelHeader.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || e.target.closest("button")) return;
+    const rect = panel.getBoundingClientRect();
+    panelDrag = { startX: e.clientX, startY: e.clientY, x: rect.left, y: rect.top };
+    panelDidDrag = false;
+    panelHeader.setPointerCapture(e.pointerId);
+  });
+  panelHeader.addEventListener("pointermove", e => {
+    if (!panelDrag) return;
+    const dx = e.clientX - panelDrag.startX, dy = e.clientY - panelDrag.startY;
+    if (!panelDidDrag && Math.hypot(dx, dy) < 4) return;
+    panelDidDrag = true;
+    const x = Math.max(0, Math.min(innerWidth - panel.offsetWidth, panelDrag.x + dx));
+    const y = Math.max(0, Math.min(innerHeight - panel.offsetHeight, panelDrag.y + dy));
+    panel.style.left = `${x}px`; panel.style.top = `${y}px`;
+    panel.style.right = "auto"; panel.style.bottom = "auto";
+  });
+  panelHeader.addEventListener("pointerup", () => {
+    if (panelDidDrag) {
+      const rect = panel.getBoundingClientRect();
+      saved._panelPosition = { x: rect.left, y: rect.top };
+      save();
+    }
+    panelDrag = null;
+  });
+  addEventListener("resize", () => {
+    if (!saved._panelPosition) return;
+    const maxX = innerWidth - panel.offsetWidth || innerWidth - 260;
+    const maxY = innerHeight - panel.offsetHeight || innerHeight - 180;
+    saved._panelPosition.x = Math.max(0, Math.min(maxX, saved._panelPosition.x));
+    saved._panelPosition.y = Math.max(0, Math.min(maxY, saved._panelPosition.y));
+    panel.style.left = `${saved._panelPosition.x}px`;
+    panel.style.top = `${saved._panelPosition.y}px`;
+    save();
+  });
+
   // Tasten im Menü nicht an die Seite weiterreichen
   panel.addEventListener("keydown", e => { if (e.key === "Escape") panel.hidden = true; e.stopPropagation(); });
   addEventListener("keydown", e => { if (e.altKey && e.code === "KeyM") { e.preventDefault(); toggle(); } });

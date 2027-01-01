@@ -1,6 +1,6 @@
 {
   "name": "malvocord-desktop",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "MalvoCord desktop app",
   "main": "main.js",
   "repository": {
