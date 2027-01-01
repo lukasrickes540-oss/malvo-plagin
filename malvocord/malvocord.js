@@ -277,13 +277,51 @@
   document.addEventListener("keydown", onUpdateCommand, true);
 
   const openButton = root.getElementById("open");
-  const savedPosition = saved._buttonPosition;
-  if (savedPosition && Number.isFinite(savedPosition.x) && Number.isFinite(savedPosition.y)) {
-    openButton.style.left = `${Math.max(0, Math.min(innerWidth - 44, savedPosition.x))}px`;
-    openButton.style.top = `${Math.max(0, Math.min(innerHeight - 44, savedPosition.y))}px`;
-    openButton.style.right = "auto";
-    openButton.style.bottom = "auto";
+  const panelSize = () => ({
+    width: panel.offsetWidth || Math.min(340, innerWidth - 32),
+    height: panel.offsetHeight || Math.min(520, innerHeight - 170)
+  });
+  const setPanelPosition = (x, y) => {
+    const size = panelSize();
+    x = Math.max(0, Math.min(innerWidth - size.width, x));
+    y = Math.max(0, Math.min(innerHeight - size.height, y));
+    panel.style.left = `${x}px`; panel.style.top = `${y}px`;
+    panel.style.right = "auto"; panel.style.bottom = "auto";
+    saved._panelPosition = { x, y };
+  };
+  const placeButtonWithPanel = () => {
+    const size = panelSize();
+    const x = saved._panelPosition?.x ?? innerWidth - 16 - size.width;
+    const y = saved._panelPosition?.y ?? innerHeight - 144 - size.height;
+    const bx = Math.max(0, Math.min(innerWidth - 44, x + size.width - 44));
+    let by = y + size.height + 12;
+    if (by + 44 > innerHeight) by = y - 56;
+    by = Math.max(0, Math.min(innerHeight - 44, by));
+    openButton.style.left = `${bx}px`; openButton.style.top = `${by}px`;
+    openButton.style.right = "auto"; openButton.style.bottom = "auto";
+    saved._buttonPosition = { x: bx, y: by };
+  };
+  const placePanelWithButton = () => {
+    const size = panelSize();
+    const button = saved._buttonPosition || { x: innerWidth - 60, y: innerHeight - 88 };
+    const x = button.x - size.width + 44;
+    let y = button.y - size.height - 12;
+    if (y < 0) y = button.y + 56;
+    setPanelPosition(x, y);
+  };
+
+  const savedPanel = saved._panelPosition;
+  if (savedPanel && Number.isFinite(savedPanel.x) && Number.isFinite(savedPanel.y)) {
+    setPanelPosition(savedPanel.x, savedPanel.y);
+    placeButtonWithPanel();
+  } else if (saved._buttonPosition && Number.isFinite(saved._buttonPosition.x) && Number.isFinite(saved._buttonPosition.y)) {
+    openButton.style.left = `${Math.max(0, Math.min(innerWidth - 44, saved._buttonPosition.x))}px`;
+    openButton.style.top = `${Math.max(0, Math.min(innerHeight - 44, saved._buttonPosition.y))}px`;
+    openButton.style.right = "auto"; openButton.style.bottom = "auto";
+    placePanelWithButton();
   }
+  save();
+
   let drag = null;
   let didDrag = false;
   openButton.addEventListener("pointerdown", e => {
@@ -307,6 +345,7 @@
     if (didDrag) {
       const rect = openButton.getBoundingClientRect();
       saved._buttonPosition = { x: rect.left, y: rect.top };
+      placePanelWithButton();
       save();
     }
     drag = null;
@@ -315,21 +354,7 @@
     if (didDrag) { e.preventDefault(); e.stopImmediatePropagation(); didDrag = false; }
     else toggle();
   });
-  addEventListener("resize", () => {
-    if (!saved._buttonPosition) return;
-    saved._buttonPosition.x = Math.min(innerWidth - openButton.offsetWidth, saved._buttonPosition.x);
-    saved._buttonPosition.y = Math.min(innerHeight - openButton.offsetHeight, saved._buttonPosition.y);
-    openButton.style.left = `${Math.max(0, saved._buttonPosition.x)}px`;
-    openButton.style.top = `${Math.max(0, saved._buttonPosition.y)}px`;
-    save();
-  });
-  const panelPosition = saved._panelPosition;
-  if (panelPosition && Number.isFinite(panelPosition.x) && Number.isFinite(panelPosition.y)) {
-    panel.style.left = `${Math.max(0, Math.min(innerWidth - 260, panelPosition.x))}px`;
-    panel.style.top = `${Math.max(0, Math.min(innerHeight - 180, panelPosition.y))}px`;
-    panel.style.right = "auto";
-    panel.style.bottom = "auto";
-  }
+
   const panelHeader = root.getElementById("panelHeader");
   let panelDrag = null;
   let panelDidDrag = false;
@@ -345,30 +370,26 @@
     const dx = e.clientX - panelDrag.startX, dy = e.clientY - panelDrag.startY;
     if (!panelDidDrag && Math.hypot(dx, dy) < 4) return;
     panelDidDrag = true;
-    const x = Math.max(0, Math.min(innerWidth - panel.offsetWidth, panelDrag.x + dx));
-    const y = Math.max(0, Math.min(innerHeight - panel.offsetHeight, panelDrag.y + dy));
-    panel.style.left = `${x}px`; panel.style.top = `${y}px`;
-    panel.style.right = "auto"; panel.style.bottom = "auto";
+    setPanelPosition(panelDrag.x + dx, panelDrag.y + dy);
+    placeButtonWithPanel();
   });
   panelHeader.addEventListener("pointerup", () => {
-    if (panelDidDrag) {
-      const rect = panel.getBoundingClientRect();
-      saved._panelPosition = { x: rect.left, y: rect.top };
-      save();
-    }
+    if (panelDidDrag) { placeButtonWithPanel(); save(); }
     panelDrag = null;
   });
   addEventListener("resize", () => {
-    if (!saved._panelPosition) return;
-    const maxX = innerWidth - panel.offsetWidth || innerWidth - 260;
-    const maxY = innerHeight - panel.offsetHeight || innerHeight - 180;
-    saved._panelPosition.x = Math.max(0, Math.min(maxX, saved._panelPosition.x));
-    saved._panelPosition.y = Math.max(0, Math.min(maxY, saved._panelPosition.y));
-    panel.style.left = `${saved._panelPosition.x}px`;
-    panel.style.top = `${saved._panelPosition.y}px`;
+    if (saved._panelPosition) {
+      setPanelPosition(saved._panelPosition.x, saved._panelPosition.y);
+      placeButtonWithPanel();
+    } else if (saved._buttonPosition) {
+      saved._buttonPosition.x = Math.min(innerWidth - 44, saved._buttonPosition.x);
+      saved._buttonPosition.y = Math.min(innerHeight - 44, saved._buttonPosition.y);
+      openButton.style.left = `${Math.max(0, saved._buttonPosition.x)}px`;
+      openButton.style.top = `${Math.max(0, saved._buttonPosition.y)}px`;
+      placePanelWithButton();
+    }
     save();
   });
-
   // Tasten im Menü nicht an die Seite weiterreichen
   panel.addEventListener("keydown", e => { if (e.key === "Escape") panel.hidden = true; e.stopPropagation(); });
   addEventListener("keydown", e => { if (e.altKey && e.code === "KeyM") { e.preventDefault(); toggle(); } });
