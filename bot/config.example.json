@@ -1,0 +1,12 @@
+{
+  "token": "DEIN_BOT_TOKEN",
+  "githubRepo": "lukasrickes540-oss/malvo-plagin",
+  "releaseCheckMinutes": 10,
+  "announceChannelId": "",
+  "announceOnFirstRun": false,
+  "timezone": "Europe/Berlin",
+  "welcome": {
+    "enabled": false,
+    "channelId": ""
+  }
+}
