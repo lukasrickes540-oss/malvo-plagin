@@ -32,7 +32,7 @@
   };
 
   const shortcutPlugin = (value, includeBuiltins = true) => {
-    const list = includeBuiltins ? { "/shrug": "¯\\_(ツ)_/¯", "/flip": "(╯°□°)╯︵ ┻━┻", "/zeit": null } : {};
+    const list = includeBuiltins ? { "/shrug": "┬»\\_(Ńāä)_/┬»", "/flip": "(ŌĢ»┬░Ō¢Ī┬░)ŌĢ»’ĖĄ Ōö╗ŌöüŌöŚ", "/zeit": null } : {};
     for (const line of String(value || "").split(/\r?\n/)) {
       const match = /^\s*(\/[\w-]+)\s*=\s*(.*)\s*$/.exec(line);
       if (match) list[match[1]] = match[2];
@@ -202,7 +202,6 @@
               if (inner.length) { nested += inner.length; removed.push(...inner); }
             }
           }
-          // Ganze Listencontainer (Kanalwechsel, Neu-Rendern) nicht als gelöschte Nachrichten werten
           if ((nested >= 3 && direct === 0) || direct + nested > 20) return;
           let found = false;
           for (const item of removed) {
@@ -557,6 +556,22 @@
       .eq i{animation:none}
       *{transition:none!important}
     }
+
+    /* 文A Translate Button */
+    #mc-translate-btn{position:fixed;z-index:2147483646;display:none;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid rgba(255,255,255,.14);border-radius:8px;background:#1a1626;color:#d4c9ff;font:600 15px "Segoe UI",system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+    #mc-translate-btn:hover{background:#2a2240;border-color:rgba(139,92,246,.6);color:#fff}
+    #mc-translate-tip{position:fixed;z-index:2147483647;display:none;padding:5px 9px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:#181320;color:#e9e4fb;font:12px "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.55);pointer-events:none;white-space:nowrap}
+    #mc-translate-panel{position:fixed;z-index:2147483647;display:none;width:min(320px,calc(100vw - 24px));padding:12px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:linear-gradient(180deg,#171226,#0f0c19);color:#f4f1ff;font:12.5px "Segoe UI",system-ui,sans-serif;box-shadow:0 18px 48px rgba(0,0,0,.65)}
+    #mc-translate-panel .mc-row{display:flex;gap:6px;align-items:center}
+    #mc-translate-panel select{flex:1;min-width:0;padding:7px 8px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(8,6,15,.6);color:#f4f1ff;font-size:12px;outline:none}
+    #mc-translate-panel select:focus{border-color:rgba(139,92,246,.6)}
+    #mc-translate-panel .mc-go{flex:none;padding:7px 12px;border:0;border-radius:8px;background:linear-gradient(135deg,#a56bff,#5b3df0);color:#fff;font-size:12px;font-weight:650;cursor:pointer}
+    #mc-translate-panel .mc-go:hover{filter:brightness(1.08)}
+    #mc-translate-panel .mc-close{flex:none;width:26px;height:26px;border:1px solid rgba(255,255,255,.1);border-radius:7px;background:rgba(255,255,255,.04);color:#aaa2c4;cursor:pointer;line-height:1}
+    #mc-translate-panel .mc-close:hover{color:#fff}
+    #mc-translate-panel .mc-src{margin-top:8px;padding:8px 10px;border:1px solid rgba(255,255,255,.07);border-radius:8px;background:rgba(8,6,15,.5);color:#aaa2c4;font-size:11.5px;line-height:1.45;max-height:80px;overflow:auto}
+    #mc-translate-panel .mc-out{margin-top:6px;padding:8px 10px;border:1px solid rgba(56,189,248,.22);border-radius:8px;background:rgba(56,189,248,.07);color:#d7f1ff;font-size:12.5px;line-height:1.5;min-height:18px;overflow-wrap:anywhere}
+    #mc-translate-panel .mc-status{margin-top:6px;font-size:11px;color:#aaa2c4}
   </style>
   <button id="open" title="MalvoCord (Alt+M)" aria-label="MalvoCord öffnen"><img id="openLogo" alt="MalvoCord"></button>
   <div id="panel" role="dialog" aria-label="MalvoCord Einstellungen" hidden>
@@ -806,7 +821,7 @@
       console.error("[MalvoCord] Radio", error);
     }
   };
-  radioAudio.addEventListener("playing", () => { radioButton.textContent = "❚❚ Pause"; radioStatus.textContent = "Läuft"; setRadioPlaying(true); });
+  radioAudio.addEventListener("playing", () => { radioButton.textContent = "⏸⏸ Pause"; radioStatus.textContent = "Läuft"; setRadioPlaying(true); });
   radioAudio.addEventListener("pause", () => { radioButton.textContent = "▶ Abspielen"; setRadioPlaying(false); if (!radioAudio.error) radioStatus.textContent = "Pausiert"; });
   radioAudio.addEventListener("waiting", () => { radioStatus.textContent = "Puffer…"; });
   radioAudio.addEventListener("error", () => { setRadioPlaying(false); radioButton.textContent = "▶ Abspielen"; radioStatus.textContent = "Stream nicht erreichbar."; });
@@ -1107,7 +1122,6 @@
   let lastInlineSize = null;
   const panelResizeObserver = new ResizeObserver(() => {
     if (panel.hidden) return;
-    // CSS-resize schreibt die neue Größe inline; reine Viewport-Begrenzungen (max-width) werden so nicht gespeichert
     const w = Math.round(parseFloat(panel.style.width));
     const h = Math.round(parseFloat(panel.style.height));
     if (!Number.isFinite(w) || !Number.isFinite(h) || w < 200 || h < 200) return;
@@ -1200,4 +1214,115 @@
       toggle();
     }
   });
+
+  /* ---------- 文A Translate Plugin (Vencord-Style) ---------- */
+  (() => {
+    const btn = document.createElement("button");
+    btn.id = "mc-translate-btn";
+    btn.type = "button";
+    btn.textContent = "文A";
+    btn.title = "Translate";
+    const tip = document.createElement("div");
+    tip.id = "mc-translate-tip";
+    tip.textContent = "Translate";
+    const panelEl = document.createElement("div");
+    panelEl.id = "mc-translate-panel";
+    panelEl.innerHTML = `<div class="mc-row">
+      <select data-src aria-label="Ausgangssprache"><option value="auto">Auto</option><option value="en">Englisch</option><option value="de">Deutsch</option><option value="fr">Französisch</option><option value="es">Spanisch</option><option value="it">Italienisch</option><option value="nl">Niederländisch</option><option value="pl">Polnisch</option><option value="pt">Portugiesisch</option><option value="ru">Russisch</option><option value="ja">Japanisch</option></select>
+      <button class="mc-go" type="button">Übersetzen</button>
+      <button class="mc-close" type="button" aria-label="Schließen">×</button>
+    </div>
+    <div class="mc-row" style="margin-top:6px">
+      <select data-dst aria-label="Zielsprache"><option value="de">Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option><option value="es">Spanisch</option><option value="it">Italienisch</option><option value="nl">Niederländisch</option><option value="pl">Polnisch</option><option value="pt">Portugiesisch</option><option value="ru">Russisch</option><option value="ja">Japanisch</option></select>
+    </div>
+    <div class="mc-src"></div>
+    <div class="mc-out"></div>
+    <div class="mc-status"></div>`;
+    document.documentElement.append(btn, tip, panelEl);
+
+    const srcSel = panelEl.querySelector("[data-src]");
+    const dstSel = panelEl.querySelector("[data-dst]");
+    const goBtn  = panelEl.querySelector(".mc-go");
+    const closeBtn = panelEl.querySelector(".mc-close");
+    const srcBox = panelEl.querySelector(".mc-src");
+    const outBox = panelEl.querySelector(".mc-out");
+    const statusBox = panelEl.querySelector(".mc-status");
+
+    let currentText = "";
+    let hideTimer;
+
+    const findMessage = target => target instanceof Element
+      ? (target.closest("[data-message-id]") || target.closest('[data-testid*="message-content" i]') || target.closest('[class*="messageContent" i]'))
+      : null;
+
+    const showFor = target => {
+      const msg = findMessage(target);
+      if (!msg) return;
+      const text = (msg.innerText || msg.textContent || "").trim();
+      if (!text) return;
+      currentText = text;
+      clearTimeout(hideTimer);
+      const rect = msg.getBoundingClientRect();
+      const bx = Math.max(4, Math.min(innerWidth - 34, rect.right - 32));
+      const by = Math.max(4, Math.min(innerHeight - 34, rect.top + 4));
+      btn.style.left = bx + "px";
+      btn.style.top = by + "px";
+      btn.style.display = "flex";
+      tip.style.left = (bx + 30) + "px";
+      tip.style.top = (by - 2) + "px";
+      tip.style.display = "block";
+    };
+
+    const hideAll = () => {
+      btn.style.display = "none";
+      tip.style.display = "none";
+    };
+
+    const onOver = e => { if (e.target !== btn && !panelEl.contains(e.target) && e.target !== tip) showFor(e.target); else clearTimeout(hideTimer); };
+    const onOut = e => {
+      if (!findMessage(e.target) || e.relatedTarget === btn || btn.contains(e.relatedTarget) || panelEl.contains(e.relatedTarget)) return;
+      hideTimer = setTimeout(hideAll, 200);
+    };
+
+    document.addEventListener("pointerover", onOver, true);
+    document.addEventListener("pointerout", onOut, true);
+
+    btn.addEventListener("mousedown", e => e.preventDefault());
+    btn.addEventListener("click", e => {
+      e.preventDefault(); e.stopPropagation();
+      tip.style.display = "none";
+      srcBox.textContent = currentText;
+      outBox.textContent = "";
+      statusBox.textContent = "";
+      panelEl.style.display = "block";
+      const br = btn.getBoundingClientRect();
+      const pw = panelEl.offsetWidth || 320;
+      const ph = panelEl.offsetHeight || 220;
+      panelEl.style.left = Math.max(8, Math.min(innerWidth - pw - 8, br.left - pw + 34)) + "px";
+      panelEl.style.top = Math.max(8, Math.min(innerHeight - ph - 8, br.bottom + 8)) + "px";
+    });
+
+    closeBtn.onclick = () => { panelEl.style.display = "none"; };
+
+    goBtn.onclick = async () => {
+      const text = currentText;
+      if (!text) { statusBox.textContent = "Kein Text markiert."; return; }
+      const src = srcSel.value;
+      const dst = dstSel.value;
+      if (src === dst) { outBox.textContent = text; statusBox.textContent = "Gleiche Sprache."; return; }
+      statusBox.textContent = "Übersetze…"; outBox.textContent = "";
+      try {
+        const sl = src === "auto" ? "auto" : src;
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(dst)}&dt=t&q=${encodeURIComponent(text)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        const translated = (data[0] || []).map(part => part[0]).join("");
+        outBox.textContent = translated || "(leer)";
+        statusBox.textContent = "Fertig.";
+      } catch (err) {
+        statusBox.textContent = "Fehler: " + err.message;
+      }
+    };
+  })();
 })();
