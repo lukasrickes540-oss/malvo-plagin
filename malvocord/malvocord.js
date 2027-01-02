@@ -32,7 +32,7 @@
   };
 
   const shortcutPlugin = (value, includeBuiltins = true) => {
-    const list = includeBuiltins ? { "/shrug": "┬»\\_(Ńāä)_/┬»", "/flip": "(ŌĢ»┬░Ō¢Ī┬░)ŌĢ»’ĖĄ Ōö╗ŌöüŌöŚ", "/zeit": null } : {};
+    const list = includeBuiltins ? { "/shrug": "¯\\_(ツ)_/¯", "/flip": "(╯°□°)╯︵ ┻━┻", "/zeit": null } : {};
     for (const line of String(value || "").split(/\r?\n/)) {
       const match = /^\s*(\/[\w-]+)\s*=\s*(.*)\s*$/.exec(line);
       if (match) list[match[1]] = match[2];
