@@ -2,6 +2,7 @@ const { ipcRenderer } = require("electron");
 
 const requestAttribute = "data-malvocord-update-request";
 const statusAttribute = "data-malvocord-update-status";
+const isMalvoPage = /(^|\.)malvo\.eu$/i.test(location.hostname);
 
 function watchRequests() {
   const root = document.documentElement;
@@ -16,9 +17,21 @@ function watchRequests() {
   observer.observe(root, { attributes: true, attributeFilter: [requestAttribute] });
 }
 
-if (document.documentElement) watchRequests();
-else document.addEventListener("DOMContentLoaded", watchRequests, { once: true });
+if (isMalvoPage) {
+  if (document.documentElement) watchRequests();
+  else document.addEventListener("DOMContentLoaded", watchRequests, { once: true });
 
-ipcRenderer.on("malvocord:update-status", (_event, status) => {
-  document.documentElement?.setAttribute(statusAttribute, String(status));
-});
+  let pendingStatus = null;
+  const applyStatus = status => {
+    const root = document.documentElement;
+    if (root) root.setAttribute(statusAttribute, String(status));
+    else pendingStatus = String(status);
+  };
+  ipcRenderer.on("malvocord:update-status", (_event, status) => applyStatus(status));
+  document.addEventListener("DOMContentLoaded", () => {
+    if (pendingStatus !== null && document.documentElement) {
+      document.documentElement.setAttribute(statusAttribute, pendingStatus);
+      pendingStatus = null;
+    }
+  }, { once: true });
+}

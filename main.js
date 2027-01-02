@@ -8,10 +8,20 @@ let manualUpdateTarget = null;
 let downloadedUpdate = null;
 let installingUpdate = false;
 
+app.setAppUserModelId("eu.malvo.malvocord");
+
+function focusMainWindow() {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
 async function createWindow() {
   const win = new BrowserWindow({
     width: 1200, height: 800, minWidth: 400, minHeight: 500,
-    backgroundColor: "#101014", autoHideMenuBar: true, title: "MalvoCord",
+    backgroundColor: "#0b0913", autoHideMenuBar: true, title: "MalvoCord",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -21,6 +31,14 @@ async function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) shell.openExternal(url);
     return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (event, url) => {
+    try {
+      const { protocol } = new URL(url);
+      if (protocol !== "https:" && protocol !== "http:") event.preventDefault();
+    } catch {
+      event.preventDefault();
+    }
   });
   await win.loadURL(HOME);
 }
@@ -58,7 +76,12 @@ function startAutoUpdates() {
     downloadedUpdate = info;
     console.log(`[MalvoCord] Update ${info.version} ist bereit.`);
     sendUpdateStatus("ready", `Update ${info.version} ist bereit.`, info.version);
-    if (manualUpdateTarget) installUpdateNow();
+    if (manualUpdateTarget && !manualUpdateTarget.isDestroyed()) {
+      manualUpdateTarget = null;
+      installUpdateNow();
+    } else {
+      manualUpdateTarget = null;
+    }
   });
   autoUpdater.on("error", error => {
     console.error("[MalvoCord] Updateprüfung fehlgeschlagen:", error.message);
@@ -76,7 +99,7 @@ ipcMain.on("malvocord:check-for-updates", event => {
     return;
   }
   manualUpdateTarget = event.sender;
-  if (downloadedUpdate) { installUpdateNow(); return; }
+  if (downloadedUpdate) { manualUpdateTarget = null; installUpdateNow(); return; }
   sendUpdateStatus("checking", "Suche nach Updates…");
   autoUpdater.checkForUpdates().catch(error => {
     console.error("[MalvoCord] Manuelle Updateprüfung fehlgeschlagen:", error.message);
@@ -89,7 +112,7 @@ ipcMain.on("malvocord:install-update", () => installUpdateNow());
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on("second-instance", () => BrowserWindow.getAllWindows()[0]?.focus());
+  app.on("second-instance", focusMainWindow);
   app.whenReady().then(async () => {
     const ext = app.isPackaged
       ? path.join(process.resourcesPath, "app.asar.unpacked", "malvocord")
